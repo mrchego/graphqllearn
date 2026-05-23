@@ -7,7 +7,9 @@ import pytest
 from graphqllearn.users.tests.factories import UserFactory
 
 if TYPE_CHECKING:
-    from graphqllearn.users.models import User
+    from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 @pytest.fixture(autouse=True)

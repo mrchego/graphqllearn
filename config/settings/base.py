@@ -47,7 +47,26 @@ LOCALE_PATHS = [str(BASE_DIR / "locale")]
 # ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#databases
 DATABASES = {"default": env.db("DATABASE_URL")}
+# django-tenants
+DATABASES["default"]["ENGINE"] = "django_tenants.postgresql_backend"
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
+
+# ------------------------------------------------------------------------------
+# DJANGO TENANTS
+# ------------------------------------------------------------------------------
+
+DATABASE_ROUTERS = (
+    "django_tenants.routers.TenantSyncRouter",
+)
+
+PUBLIC_SCHEMA_NAME = "public"
+
+TENANT_MODEL = "tenants.Tenant"
+TENANT_DOMAIN_MODEL = "tenants.Domain"
+
+BASE_DOMAIN = "lvh.me"
+
+TENANT_USERS_DOMAIN = BASE_DOMAIN
 # https://docs.djangoproject.com/en/stable/ref/settings/#std:setting-DEFAULT_AUTO_FIELD
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -55,59 +74,86 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#root-urlconf
 ROOT_URLCONF = "config.urls"
+PUBLIC_SCHEMA_URLCONF = "config.urls_public"
 # https://docs.djangoproject.com/en/dev/ref/settings/#wsgi-application
 WSGI_APPLICATION = "config.wsgi.application"
 
 # APPS
 # ------------------------------------------------------------------------------
-DJANGO_APPS = [
-    "django.contrib.auth",
+SHARED_APPS = [
+    "django_tenants",
+
     "django.contrib.contenttypes",
+    "django.contrib.auth",
     "django.contrib.sessions",
     "django.contrib.sites",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # "django.contrib.humanize", # Handy template tags
     "django.contrib.admin",
     "django.forms",
-]
-THIRD_PARTY_APPS = [
+
+    # third party shared
     "crispy_forms",
     "crispy_bootstrap5",
+
     "allauth",
     "allauth.account",
     "allauth.mfa",
     "allauth.socialaccount",
+
     "django_celery_beat",
+
     "graphene_django",
     "graphql_auth",
     "graphql_jwt.refresh_token.apps.RefreshTokenConfig",
+
+    # tenant packages
+    "tenant_users.permissions",
+    "tenant_users.tenants",
+
+    # LOCAL
+    "apps.tenants",
+
+
+    # shared apps
+    "apps.books",
+    "apps.accounts",
 ]
 
-LOCAL_APPS = [
-    "graphqllearn.users",
-    "apps.books",
+TENANT_APPS = [
+    "django.contrib.contenttypes",
+    "django.contrib.auth",
+
+    "tenant_users.permissions",
+
+    # tenant isolated apps
     "apps.quizzes",
 ]
-# https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
-INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
+
+INSTALLED_APPS = SHARED_APPS + [
+    app for app in TENANT_APPS
+    if app not in SHARED_APPS
+]
 
 # MIGRATIONS
 # ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#migration-modules
-MIGRATION_MODULES = {"sites": "graphqllearn.contrib.sites.migrations"}
+MIGRATION_MODULES = {
+    "sites": "graphqllearn.contrib.sites.migrations",
+    "graphql_auth": "apps.graphql_auth_migrations",
+}
 
 # AUTHENTICATION
 # ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#authentication-backends
 AUTHENTICATION_BACKENDS = [
-    "django.contrib.auth.backends.ModelBackend",
+    "tenant_users.permissions.backend.UserBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
     "graphql_jwt.backends.JSONWebTokenBackend",
-    # "graphql_auth.backends.GraphQLAuthBackend",
 ]
 # https://docs.djangoproject.com/en/dev/ref/settings/#auth-user-model
-AUTH_USER_MODEL = "users.User"
+# AUTH_USER_MODEL = "users.User"
+AUTH_USER_MODEL = "tenants.User"
 # https://docs.djangoproject.com/en/dev/ref/settings/#login-redirect-url
 LOGIN_REDIRECT_URL = "users:redirect"
 # https://docs.djangoproject.com/en/dev/ref/settings/#login-url
@@ -137,13 +183,21 @@ AUTH_PASSWORD_VALIDATORS = [
 # ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#middleware
 MIDDLEWARE = [
+    # django-tenants MUST be first
+    "django_tenants.middleware.main.TenantMainMiddleware",
+
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+
+    # tenant access middleware MUST come after auth
+    "tenant_users.tenants.middleware.TenantAccessMiddleware",
+
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
@@ -192,7 +246,6 @@ TEMPLATES = [
                 "django.template.context_processors.static",
                 "django.template.context_processors.tz",
                 "django.contrib.messages.context_processors.messages",
-                "graphqllearn.users.context_processors.allauth_settings",
             ],
         },
     },
@@ -317,13 +370,13 @@ ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*", "password2*"]
 # https://docs.allauth.org/en/latest/account/configuration.html
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 # https://docs.allauth.org/en/latest/account/configuration.html
-ACCOUNT_ADAPTER = "graphqllearn.users.adapters.AccountAdapter"
-# https://docs.allauth.org/en/latest/account/forms.html
-ACCOUNT_FORMS = {"signup": "graphqllearn.users.forms.UserSignupForm"}
-# https://docs.allauth.org/en/latest/socialaccount/configuration.html
-SOCIALACCOUNT_ADAPTER = "graphqllearn.users.adapters.SocialAccountAdapter"
-# https://docs.allauth.org/en/latest/socialaccount/configuration.html
-SOCIALACCOUNT_FORMS = {"signup": "graphqllearn.users.forms.UserSocialSignupForm"}
+# ACCOUNT_ADAPTER = "graphqllearn.users.adapters.AccountAdapter"
+# # https://docs.allauth.org/en/latest/account/forms.html
+# ACCOUNT_FORMS = {"signup": "graphqllearn.users.forms.UserSignupForm"}
+# # https://docs.allauth.org/en/latest/socialaccount/configuration.html
+# SOCIALACCOUNT_ADAPTER = "graphqllearn.users.adapters.SocialAccountAdapter"
+# # https://docs.allauth.org/en/latest/socialaccount/configuration.html
+# SOCIALACCOUNT_FORMS = {"signup": "graphqllearn.users.forms.UserSocialSignupForm"}
 
 
 # GRAPHENE
@@ -346,6 +399,13 @@ GRAPHQL_AUTH = {
     "SEND_ACTIVATION_EMAIL": False,
     "SEND_PASSWORD_RESET_EMAIL": False,
 }
+
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "lvh.me",
+    ".lvh.me",
+]
 
 # Your stuff...
 # ------------------------------------------------------------------------------

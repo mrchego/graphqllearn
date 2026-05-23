@@ -9,7 +9,9 @@ from django.utils.translation import gettext_lazy as _
 from graphqllearn.users.forms import UserAdminCreationForm
 
 if TYPE_CHECKING:
-    from graphqllearn.users.models import User
+    from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 class TestUserAdminCreationForm:

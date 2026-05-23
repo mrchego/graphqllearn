@@ -25,7 +25,7 @@ class QuestionType(DjangoObjectType):
             "title",
             "difficulty",
             "date_created",
-            "is_active",
+
         )
 
 
@@ -82,7 +82,7 @@ class  Query(graphene.ObjectType):
 #         quiz = Quiz(title=title, category=category)
 #         quiz.save()
 #         return QuizMutation(quiz=quiz)
-    
+
 
 # mutation {
 #   addQuiz(categoryId: 1, title:"django"){

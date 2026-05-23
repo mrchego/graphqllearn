@@ -8,6 +8,18 @@ from django.views import defaults as default_views
 from django.views.generic import TemplateView
 from graphene_django.views import GraphQLView
 from config.schema import schema
+from django.http import HttpResponse
+from django.db import connection
+
+def tenant_debug(request):
+    return HttpResponse(
+        f"TENANT URLCONF | schema={connection.schema_name}"
+    )
+def host_debug(request):
+    return HttpResponse(
+        f"HOST={request.get_host()} | schema={connection.schema_name}"
+    )
+
 
 urlpatterns = [
     path("", TemplateView.as_view(template_name="pages/home.html"), name="home"),
@@ -19,8 +31,10 @@ urlpatterns = [
     # Django Admin, use {% url 'admin:index' %}
     path(settings.ADMIN_URL, admin.site.urls),
     # User management
-    path("users/", include("graphqllearn.users.urls", namespace="users")),
+    path("accounts/", include("apps.accounts.urls")),
     path("accounts/", include("allauth.urls")),
+    path("debug/", tenant_debug),
+    path("debug-host/", host_debug),
     # Your stuff: custom urls includes go here
     path(
         "graphql/",

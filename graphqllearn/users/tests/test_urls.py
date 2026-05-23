@@ -6,7 +6,9 @@ from django.urls import resolve
 from django.urls import reverse
 
 if TYPE_CHECKING:
-    from graphqllearn.users.models import User
+    from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 def test_detail(user: User):

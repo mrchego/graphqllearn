@@ -4,7 +4,9 @@ from factory import Faker
 from factory import post_generation
 from factory.django import DjangoModelFactory
 
-from graphqllearn.users.models import User
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 class UserFactory(DjangoModelFactory[User]):

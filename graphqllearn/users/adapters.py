@@ -10,7 +10,9 @@ if typing.TYPE_CHECKING:
     from allauth.socialaccount.models import SocialLogin
     from django.http import HttpRequest
 
-    from graphqllearn.users.models import User
+    from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 class AccountAdapter(DefaultAccountAdapter):

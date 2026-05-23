@@ -8,7 +8,9 @@ from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 from pytest_django.asserts import assertRedirects
 
-from graphqllearn.users.models import User
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 class TestUserAdmin:
